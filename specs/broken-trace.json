@@ -1,0 +1,16 @@
+{
+  "resourceSpans": [{
+    "scopeSpans": [{
+      "spans": [
+        {"spanId":"a1","parentSpanId":"","traceId":"t1","name":"invoke_agent orders-agent",
+         "attributes":[{"key":"gen_ai.operation.name","value":{"stringValue":"invoke_agent"}},
+                       {"key":"gen_ai.agent.name","value":{"stringValue":"orders-agent"}}]},
+        {"spanId":"b2","parentSpanId":"a1","traceId":"t1","name":"chat gpt-4o",
+         "attributes":[{"key":"gen_ai.operation.name","value":{"stringValue":"chat"}},
+                       {"key":"gen_ai.request.model","value":{"stringValue":"gpt-4o"}},
+                       {"key":"gen_ai.system","value":{"stringValue":"openai"}},
+                       {"key":"gen_ai.prompt","value":{"stringValue":"You are a helpful assistant. My API key is sk-abcdefghijklmnop1234567890"}}]}
+      ]
+    }]
+  }]
+}
