@@ -34,6 +34,7 @@ def test_llm_by_model(make_span, make_trace):
 
 def test_llm_by_system(make_span, make_trace):
     assert _kind(make_span, make_trace, {"gen_ai.system": "anthropic"}) is SpanKind.LLM
+    assert _kind(make_span, make_trace, {"gen_ai.provider.name": "anthropic"}) is SpanKind.LLM
 
 
 def test_plain_http_is_non_genai(make_span, make_trace):

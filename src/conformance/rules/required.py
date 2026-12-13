@@ -12,7 +12,8 @@ from conformance.rules.base import Finding, Severity
 
 # Required attributes by span kind. These are the load-bearing identifiers the
 # conventions define for each operation type.
-LLM_REQUIRED = ["gen_ai.operation.name", "gen_ai.system", "gen_ai.request.model"]
+# gen_ai.provider.name replaced gen_ai.system in semconv 1.37.0.
+LLM_REQUIRED = ["gen_ai.operation.name", "gen_ai.provider.name", "gen_ai.request.model"]
 AGENT_REQUIRED = ["gen_ai.operation.name", "gen_ai.agent.name"]
 TOOL_REQUIRED = ["gen_ai.operation.name", "gen_ai.tool.name"]
 

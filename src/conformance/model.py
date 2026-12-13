@@ -62,8 +62,7 @@ def flatten_attributes(attr_list: list) -> dict:
 
 @dataclass
 class SpanEvent:
-    """A time-stamped event on a span. GenAI content (prompts/completions) is
-    supposed to live here, not in attributes."""
+    """A time-stamped event on a span."""
 
     name: str
     attributes: dict = field(default_factory=dict)
@@ -79,6 +78,9 @@ class Span:
     name: str
     attributes: dict = field(default_factory=dict)
     events: list[SpanEvent] = field(default_factory=list)
+    # The OTLP schemaUrl of the scope (or resource) that emitted this span, for
+    # example https://opentelemetry.io/schemas/1.42.0. Empty when not declared.
+    schema_url: str = ""
     kind: SpanKind = SpanKind.NON_GENAI  # set by the classifier
 
     def attr(self, key: str, default=None):
