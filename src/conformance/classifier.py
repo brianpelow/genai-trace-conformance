@@ -8,7 +8,8 @@ order, so a span is labelled by the strongest evidence present:
 - `gen_ai.operation.name` of "execute_tool" or the presence of
   `gen_ai.tool.name` marks a TOOL span.
 - Any other `gen_ai.*` presence -- notably `gen_ai.request.model` or
-  `gen_ai.system` -- marks an LLM span (a direct model call).
+  `gen_ai.provider.name` -- marks an LLM span (a direct model call). The
+  deprecated `gen_ai.system` is still recognized so older traces are judged.
 - Everything else is NON_GENAI and is not judged for GenAI conformance.
 
 Deterministic and inspectable: the label follows from attributes, never from a
@@ -36,7 +37,8 @@ def classify_span(span: Span) -> SpanKind:
         return SpanKind.TOOL
 
     # LLM: any core model-call signal.
-    if (span.has("gen_ai.request.model") or span.has("gen_ai.system")
+    if (span.has("gen_ai.request.model") or span.has("gen_ai.provider.name")
+            or span.has("gen_ai.system")
             or op in {"chat", "text_completion", "embeddings", "generate_content"}):
         return SpanKind.LLM
 

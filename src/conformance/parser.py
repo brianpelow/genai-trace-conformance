@@ -30,8 +30,9 @@ def _parse_events(raw_events: list) -> list[SpanEvent]:
     return out
 
 
-def _parse_span(raw: dict) -> Span:
+def _parse_span(raw: dict, schema_url: str = "") -> Span:
     return Span(
+        schema_url=schema_url,
         span_id=raw.get("spanId", ""),
         parent_span_id=raw.get("parentSpanId", ""),
         trace_id=raw.get("traceId", ""),
@@ -60,8 +61,10 @@ def parse_trace(data: str | dict) -> Trace:
 
     spans: list[Span] = []
     for rs in resource_spans:
+        resource_schema = rs.get("schemaUrl", "") or ""
         for ss in rs.get("scopeSpans", []) or []:
+            schema = ss.get("schemaUrl", "") or resource_schema
             for raw_span in ss.get("spans", []) or []:
-                spans.append(_parse_span(raw_span))
+                spans.append(_parse_span(raw_span, schema))
 
     return Trace(spans=spans)

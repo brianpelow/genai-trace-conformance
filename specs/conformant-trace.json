@@ -1,27 +1,91 @@
 {
-  "resourceSpans": [{
-    "scopeSpans": [{
-      "spans": [
-        {"spanId":"a1","parentSpanId":"","traceId":"t1","name":"invoke_agent orders-agent",
-         "attributes":[
-           {"key":"gen_ai.operation.name","value":{"stringValue":"invoke_agent"}},
-           {"key":"gen_ai.agent.name","value":{"stringValue":"orders-agent"}},
-           {"key":"gen_ai.semconv.version","value":{"stringValue":"1.41.0"}}]},
-        {"spanId":"b2","parentSpanId":"a1","traceId":"t1","name":"chat gpt-4o",
-         "attributes":[
-           {"key":"gen_ai.operation.name","value":{"stringValue":"chat"}},
-           {"key":"gen_ai.system","value":{"stringValue":"openai"}},
-           {"key":"gen_ai.request.model","value":{"stringValue":"gpt-4o"}},
-           {"key":"gen_ai.usage.input_tokens","value":{"intValue":"1200"}},
-           {"key":"gen_ai.usage.output_tokens","value":{"intValue":"340"}}],
-         "events":[
-           {"name":"gen_ai.content.prompt","attributes":[{"key":"gen_ai.prompt","value":{"stringValue":"Look up order 12345"}}]},
-           {"name":"gen_ai.content.completion","attributes":[{"key":"gen_ai.completion","value":{"stringValue":"Order 12345 shipped."}}]}]},
-        {"spanId":"c3","parentSpanId":"a1","traceId":"t1","name":"execute_tool lookup_order",
-         "attributes":[
-           {"key":"gen_ai.operation.name","value":{"stringValue":"execute_tool"}},
-           {"key":"gen_ai.tool.name","value":{"stringValue":"lookup_order"}}]}
-      ]
-    }]
-  }]
+ "resourceSpans": [
+  {
+   "scopeSpans": [
+    {
+     "spans": [
+      {
+       "spanId": "a1",
+       "parentSpanId": "",
+       "traceId": "t1",
+       "name": "invoke_agent orders-agent",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "invoke_agent"
+         }
+        },
+        {
+         "key": "gen_ai.agent.name",
+         "value": {
+          "stringValue": "orders-agent"
+         }
+        }
+       ]
+      },
+      {
+       "spanId": "b2",
+       "parentSpanId": "a1",
+       "traceId": "t1",
+       "name": "chat gpt-4o",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "openai"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "gpt-4o"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "1200"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "340"
+         }
+        }
+       ]
+      },
+      {
+       "spanId": "c3",
+       "parentSpanId": "a1",
+       "traceId": "t1",
+       "name": "execute_tool lookup_order",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "lookup_order"
+         }
+        }
+       ]
+      }
+     ],
+     "schemaUrl": "https://opentelemetry.io/schemas/1.42.0"
+    }
+   ]
+  }
+ ]
 }

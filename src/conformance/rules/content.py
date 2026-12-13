@@ -1,15 +1,17 @@
 """Content-capture safety rules.
 
-Two concerns, both flagged by the 2026 surveys where 61% cite security as the top
-GenAI worry:
+Since semconv 1.37.0, captured content lives in three opt-in attributes:
+gen_ai.system_instructions, gen_ai.input.messages and gen_ai.output.messages.
+The older per-message events (gen_ai.content.prompt and friends) are deprecated.
 
-1. PLACEMENT. Prompts and completions are large, variable text. The conventions
-   put them on span EVENTS, not attributes. A big content blob shoved into an
-   attribute bloats every backend index and breaks cardinality.
+Three concerns:
 
-2. SENSITIVE CONTENT. Capturing raw prompts/completions can leak secrets or PII
-   into telemetry that flows to third-party backends. We flag attributes that
-   look like they carry captured content or obvious secrets.
+1. NON-CONVENTION CONTENT. Prompt or completion text under any other key is
+   invisible to tools that follow the conventions, and usually means content
+   is being captured by accident.
+2. CAPTURE ENABLED. The conventions make content capture opt-in because it
+   carries user data. When it is on, say so, so someone confirms it is meant.
+3. SECRETS. Captured content can leak credentials into third-party backends.
 """
 
 from __future__ import annotations
@@ -19,9 +21,13 @@ import re
 from conformance.model import SpanKind, Trace
 from conformance.rules.base import Finding, Severity
 
-# Attribute keys that indicate prompt/completion content placed on an attribute.
+# Keys that carry prompt/completion content outside the conventions.
 _CONTENT_KEYS = ("gen_ai.prompt", "gen_ai.completion", "prompt", "completion",
                  "gen_ai.request.messages", "gen_ai.response.messages")
+
+# The conventions' opt-in content attributes.
+_OPT_IN_CONTENT = ("gen_ai.system_instructions", "gen_ai.input.messages",
+                   "gen_ai.output.messages")
 
 # Rough secret signatures. Deterministic and conservative -- structural, not ML.
 _SECRET_PATTERNS = [
@@ -43,13 +49,33 @@ def rule_content_in_attributes(trace: Trace) -> list[Finding]:
             if span.has(key):
                 out.append(Finding(
                     rule_id="CON001", severity=Severity.MEDIUM,
-                    title="Prompt/completion content stored as an attribute",
-                    detail=f"Span '{span.name}' carries content in attribute '{key}'. "
-                           f"Content belongs on span events, not attributes.",
+                    title="Prompt/completion content under a non-convention key",
+                    detail=f"Span '{span.name}' carries content in '{key}', which the "
+                           f"conventions do not define. Conforming tools will not find it, "
+                           f"and it is usually captured by accident.",
                     span_id=span.span_id,
-                    remediation="Move prompt/completion content to span events "
-                                "(e.g. gen_ai.content.prompt / gen_ai.content.completion events).",
+                    remediation="Drop it, or capture content deliberately through the opt-in "
+                                "gen_ai.input.messages and gen_ai.output.messages attributes.",
                 ))
+    return out
+
+
+def rule_content_capture_enabled(trace: Trace) -> list[Finding]:
+    out = []
+    for span in trace.spans:
+        if span.kind == SpanKind.NON_GENAI:
+            continue
+        present = [k for k in _OPT_IN_CONTENT if span.has(k)]
+        if present:
+            out.append(Finding(
+                rule_id="CON004", severity=Severity.LOW,
+                title="Opt-in content capture is enabled",
+                detail=f"Span '{span.name}' records {', '.join(present)}. The conventions "
+                       f"make this opt-in because it carries user data.",
+                span_id=span.span_id,
+                remediation="Confirm capture is intended for this environment and that "
+                            "content is redacted before it leaves your network.",
+            ))
     return out
 
 
@@ -66,7 +92,7 @@ def rule_oversized_attribute(trace: Trace) -> list[Finding]:
                     detail=f"Span '{span.name}' attribute '{key}' holds {len(val)} chars. "
                            f"Large blobs bloat backend indexes; prefer events.",
                     span_id=span.span_id,
-                    remediation="Move large content to a span event or truncate it.",
+                    remediation="Truncate it, or move it out of telemetry.",
                 ))
     return out
 
@@ -92,4 +118,9 @@ def rule_apparent_secret(trace: Trace) -> list[Finding]:
     return out
 
 
-CONTENT_RULES = [rule_content_in_attributes, rule_oversized_attribute, rule_apparent_secret]
+CONTENT_RULES = [
+    rule_content_in_attributes,
+    rule_content_capture_enabled,
+    rule_oversized_attribute,
+    rule_apparent_secret,
+]
