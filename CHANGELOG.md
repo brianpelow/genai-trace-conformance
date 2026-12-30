@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-30
+
+### Fixed
+- Secrets were missed inside structured messages, in span events, and in current key formats such as `sk-proj-` and `github_pat_`.
+- A model call that named its agent was treated as an agent, so missing token counts were not reported.
+- An agent whose model calls sit below an ordinary span was reported as having no children.
+- Embeddings calls are no longer asked for output tokens.
+
+### Security
+- GitHub Actions are pinned to commit hashes, and workflows run with read-only tokens unless a job needs more.
+- The dependency lock file is committed, checked in CI and refreshed.
+
 ## [0.2.0] - 2026-12-13
 
 ### Fixed

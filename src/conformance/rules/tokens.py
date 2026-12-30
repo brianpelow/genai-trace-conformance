@@ -15,7 +15,9 @@ def rule_missing_token_usage(trace: Trace) -> list[Finding]:
     out = []
     for span in trace.of_kind(SpanKind.LLM):
         has_in = span.has("gen_ai.usage.input_tokens")
-        has_out = span.has("gen_ai.usage.output_tokens")
+        # An embeddings call returns vectors, so it has no output tokens to report.
+        is_embedding = str(span.attr("gen_ai.operation.name", "")).lower() == "embeddings"
+        has_out = is_embedding or span.has("gen_ai.usage.output_tokens")
         if not (has_in and has_out):
             missing = []
             if not has_in:
@@ -39,7 +41,7 @@ def rule_negative_or_bad_tokens(trace: Trace) -> list[Finding]:
         for key in ("gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens"):
             if span.has(key):
                 val = span.attr(key)
-                if not isinstance(val, int) or val < 0:
+                if not isinstance(val, int) or isinstance(val, bool) or val < 0:
                     out.append(Finding(
                         rule_id="TOK002", severity=Severity.MEDIUM,
                         title="Token usage is not a non-negative integer",
