@@ -17,6 +17,7 @@ Three concerns:
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from conformance.model import SpanKind, Trace
 from conformance.rules.base import Finding, Severity
@@ -31,9 +32,10 @@ _OPT_IN_CONTENT = ("gen_ai.system_instructions", "gen_ai.input.messages",
 
 # Rough secret signatures. Deterministic and conservative -- structural, not ML.
 _SECRET_PATTERNS = [
-    re.compile(r"sk-[A-Za-z0-9]{16,}"),        # OpenAI-style key
-    re.compile(r"AKIA[0-9A-Z]{16}"),           # AWS access key id
-    re.compile(r"ghp_[A-Za-z0-9]{20,}"),       # GitHub token
+    # OpenAI, Anthropic and OpenRouter keys, including sk-proj-, sk-ant- and sk-or-
+    re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}"),
+    re.compile(r"(?<![A-Z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}"),  # AWS access key ids
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"),  # GitHub tokens
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 ]
 
@@ -85,36 +87,53 @@ def rule_oversized_attribute(trace: Trace) -> list[Finding]:
         if span.kind == SpanKind.NON_GENAI:
             continue
         for key, val in span.attributes.items():
+            if key in _OPT_IN_CONTENT or key in _CONTENT_KEYS:
+                continue  # CON001 and CON004 already report captured content
             if isinstance(val, str) and len(val) > _LARGE_ATTR_CHARS:
                 out.append(Finding(
                     rule_id="CON002", severity=Severity.LOW,
                     title="Oversized string attribute",
                     detail=f"Span '{span.name}' attribute '{key}' holds {len(val)} chars. "
-                           f"Large blobs bloat backend indexes; prefer events.",
+                           f"Large blobs bloat backend indexes.",
                     span_id=span.span_id,
                     remediation="Truncate it, or move it out of telemetry.",
                 ))
     return out
 
 
+def _strings(value) -> Iterator[str]:
+    """Every string inside a value. Structured messages nest them in lists and maps."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+
+
+def _holds_secret(value) -> bool:
+    return any(pat.search(text) for text in _strings(value) for pat in _SECRET_PATTERNS)
+
+
 def rule_apparent_secret(trace: Trace) -> list[Finding]:
     out = []
     for span in trace.spans:
-        for key, val in span.attributes.items():
-            if not isinstance(val, str):
-                continue
-            for pat in _SECRET_PATTERNS:
-                if pat.search(val):
-                    out.append(Finding(
-                        rule_id="CON003", severity=Severity.CRITICAL,
-                        title="Apparent secret captured in telemetry",
-                        detail=f"Span '{span.name}' attribute '{key}' appears to contain a "
-                               f"secret or credential, which would leak into your backend.",
-                        span_id=span.span_id,
-                        remediation="Redact secrets before they reach telemetry; never capture "
-                                    "raw credentials in spans.",
-                    ))
-                    break
+        places = [(f"attribute '{k}'", v) for k, v in span.attributes.items()]
+        places += [(f"event '{e.name}' attribute '{k}'", v)
+                   for e in span.events for k, v in e.attributes.items()]
+        for place, value in places:
+            if _holds_secret(value):
+                out.append(Finding(
+                    rule_id="CON003", severity=Severity.CRITICAL,
+                    title="Apparent secret captured in telemetry",
+                    detail=f"Span '{span.name}' {place} appears to contain a "
+                           f"secret or credential, which would leak into your backend.",
+                    span_id=span.span_id,
+                    remediation="Redact secrets before they reach telemetry; never capture "
+                                "raw credentials in spans.",
+                ))
     return out
 
 

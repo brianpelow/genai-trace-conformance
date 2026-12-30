@@ -12,16 +12,32 @@ from conformance.model import SpanKind, Trace
 from conformance.rules.base import Finding, Severity
 
 
+def _has_genai_descendant(trace: Trace, span_id: str) -> bool:
+    """True if a model or tool span sits anywhere below this one. Frameworks put
+    ordinary spans, and nested agents, in between."""
+    pending, seen = [span_id], set()
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        for child in trace.children_of(current):
+            if child.kind in (SpanKind.LLM, SpanKind.TOOL):
+                return True
+            pending.append(child.span_id)
+    return False
+
+
 def rule_agent_has_children(trace: Trace) -> list[Finding]:
     out = []
     for agent in trace.of_kind(SpanKind.AGENT):
-        kids = trace.children_of(agent.span_id)
-        genai_kids = [k for k in kids if k.kind in (SpanKind.LLM, SpanKind.TOOL)]
-        if not genai_kids:
+        if str(agent.attr("gen_ai.operation.name", "")).lower() == "create_agent":
+            continue  # creating an agent does no work of its own
+        if not _has_genai_descendant(trace, agent.span_id):
             out.append(Finding(
                 rule_id="STR001", severity=Severity.MEDIUM,
-                title="Agent span has no LLM or tool children",
-                detail=f"Agent span '{agent.name}' has no LLM or tool child spans. Either the "
+                title="Agent span has no LLM or tool descendants",
+                detail=f"Agent span '{agent.name}' has no LLM or tool spans beneath it. Either the "
                        f"agent did no work, or context propagation is broken and the reasoning "
                        f"chain is not linked.",
                 span_id=agent.span_id,

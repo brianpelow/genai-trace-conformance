@@ -146,3 +146,52 @@ def test_non_genai_span_not_judged(make_span, make_trace):
 def test_grade_is_deterministic(make_span, make_trace):
     s = make_span("b", "chat", {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "openai"})
     assert _validate(make_trace, s).to_dict() == _validate(make_trace, s).to_dict()
+
+
+CHAT = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "p", "gen_ai.request.model": "m",
+        "gen_ai.usage.input_tokens": 1, "gen_ai.usage.output_tokens": 1}
+AGENT = {"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "a"}
+
+
+def test_model_call_that_names_its_agent_still_owes_tokens(make_span, make_trace):
+    attrs = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "p",
+             "gen_ai.request.model": "m", "gen_ai.agent.name": "a"}
+    assert "TOK001" in _ids(_validate(make_trace, make_span("1", "chat", attrs)))
+
+
+def test_agent_reaches_its_model_call_through_an_ordinary_span(make_span, make_trace):
+    ids = _ids(_validate(
+        make_trace,
+        make_span("a", "agent", AGENT),
+        make_span("b", "http", {}, parent="a"),
+        make_span("c", "chat", CHAT, parent="b"),
+    ))
+    assert "STR001" not in ids
+
+
+def test_modern_key_formats_are_secrets(make_span, make_trace):
+    # Assembled at run time so secret scanners do not flag this file.
+    for prefix in ("sk-" + "proj-", "sk-" + "ant-api03-", "github" + "_pat_"):
+        span = make_span("1", "chat", {**CHAT, "note": prefix + "a1B2" * 8})
+        assert "CON003" in _ids(_validate(make_trace, span)), prefix
+
+
+def test_ordinary_hyphenated_words_are_not_secrets(make_span, make_trace):
+    span = make_span("1", "chat", {**CHAT, "note": "task-management-and-scheduling"})
+    assert "CON003" not in _ids(_validate(make_trace, span))
+
+
+def test_embeddings_do_not_owe_output_tokens(make_span, make_trace):
+    attrs = {"gen_ai.operation.name": "embeddings", "gen_ai.provider.name": "p",
+             "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 5}
+    assert "TOK001" not in _ids(_validate(make_trace, make_span("1", "embed", attrs)))
+
+
+def test_secret_inside_structured_messages_is_found():
+    trace = parse_trace({"resourceSpans": [{"scopeSpans": [{"spans": [{
+        "spanId": "1", "name": "chat",
+        "attributes": [{"key": "gen_ai.input.messages", "value": {"arrayValue": {"values": [
+            {"kvlistValue": {"values": [
+                {"key": "content", "value": {"stringValue": "ghp" + "_" + "a1B2" * 8}}]}}]}}}],
+    }]}]}]})
+    assert "CON003" in _ids(validate(trace))
